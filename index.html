@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Housewarming wishlist</title>
 <meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.56.0/dist/tabler-icons.min.css">
 <style>
   :root {
     --bg: #faf9f7; --card: #ffffff; --text: #1d1c1a; --muted: #6b6862; --line: #e7e4df;
@@ -33,6 +34,11 @@
   .item.taken { background: var(--taken-bg); }
   .item.taken .name { color: var(--muted); }
   .item.mine { background: var(--mine-bg); }
+  .thumb { width: 64px; height: 64px; flex-shrink: 0; border-radius: 10px; overflow: hidden;
+    background: #ffffff; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; }
+  .thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .thumb.icon { background: var(--taken-bg); color: var(--muted); font-size: 30px; }
+  .item.taken .thumb { opacity: 0.55; }
   .body { flex: 1; min-width: 0; }
   .name { font-weight: 600; }
   .meta { color: var(--muted); font-size: 14px; margin-top: 2px; }
@@ -44,6 +50,10 @@
   button:disabled { cursor: default; opacity: 0.6; }
   .tag { font-size: 13px; color: var(--muted); text-align: right; }
   .mine .tag { color: var(--mine-text); font-weight: 600; }
+  @media (max-width: 480px) {
+    .item { flex-wrap: wrap; }
+    .side { flex-basis: 100%; flex-direction: row; justify-content: flex-end; align-items: center; gap: 10px; }
+  }
   .group { border: 1px dashed var(--line); border-radius: calc(var(--radius) + 4px); padding: 8px 8px 4px; margin: 10px 0; }
   .group-label { font-size: 13px; color: var(--muted); padding: 2px 6px 0; }
   .group .item { margin: 6px 0; }
@@ -68,56 +78,64 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbyDTaHdDmNai6RF6IwOU-Bj4O5teZYQx6HA9qk49zMbegXYGos-_URYTi4ZApEyVsvl/exec';
 
 // 2) The list. Items in a group (id "group/item") are alternatives: reserving one covers the whole group.
+// img: a product photo from the shop's site (optional). icon: shown when there's no photo or it fails to load.
+// Never change an item's id once the page is shared: reservations are stored by id.
 const SECTIONS = [
   { title: 'Kitchen', items: [
     { group: 'mills', label: 'Salt and pepper mills: any one of these', items: [
-      { id: 'mills/peugeot', name: "Peugeot Paris u'Select salt and pepper set", price: '~€64–110 depending on size', url: 'https://vuurenrook.nl/en/collections/peugeot' },
-      { id: 'mills/audo', name: 'Audo Copenhagen Bottle Grinder, set of 2, Ash-carbon', price: '€52.99', url: 'https://www.nordicnest.nl/merken/audo-copenhagen/bottle-molen-2-pack/?variantId=12542-15' }
+      { id: 'mills/peugeot', name: "Peugeot Paris u'Select salt and pepper set", price: '~€64–110 depending on size', url: 'https://vuurenrook.nl/en/collections/peugeot', img: 'https://vuurenrook.nl/cdn/shop/files/peugeot-peugeot-paris-uselect-zoutmolen-naturel-beukenhout-18-cm-68095182307705.png?height=645&v=1776078539' },
+      { id: 'mills/audo', name: 'Audo Copenhagen Bottle Grinder, set of 2, Ash-carbon', price: '€52.99', url: 'https://www.nordicnest.nl/merken/audo-copenhagen/bottle-molen-2-pack/?variantId=12542-15', img: 'https://prod.nordicnest.dev/assets/blobs/audo-copenhagen-bottle-grinder-molen-2-pack-ash-carbon-dop-beuken/12542-15-01-60c96d2f5c.jpg' }
     ]},
-    { id: 'mortar', name: 'Mortar and pestle: granite or a Japanese suribachi', price: '€13–40', url: 'https://dutchmuseumgiftshop.nl/product/suri-bowl-japanese-mortar/' },
-    { id: 'board', name: 'End-grain oak cutting board', search: 'end grain eiken snijplank' },
-    { id: 'zester', name: 'Microplane Premium Classic zester', price: '€21–24', url: 'https://www.bol.com/nl/nl/b/microplane/7400688/' },
-    { id: 'spinner', name: 'OXO Good Grips salad spinner, small', price: '€36.95', url: 'https://cookinglife.eu/products/oxo-slacentrifuge-mini' },
-    { id: 'jars', name: 'Set of matching glass spice jars', search: 'glazen kruidenpotjes set' },
-    { id: 'oil-bottle', name: 'Ceramic olive oil bottle', search: 'keramische olijfoliefles' },
-    { id: 'pan', name: 'Demeyere stainless steel frying pan', price: 'from €59', url: 'https://www.coolblue.nl/pannen/koekenpannen/demeyere' },
-    { id: 'rosti', name: 'Rosti Margrethe mixing bowls with lids', price: '€38–74 per set', url: 'https://www.connox.nl/categorieen/keukengerei/kommen-en-maatbekers/rosti-margrethe-mengkom-set.html' },
-    { id: 'whetstone', name: 'Shapton whetstone', url: 'https://www.knivesandtools.com/ct/shapton-sharpening-stones.htm' },
-    { id: 'tweezers', name: 'Stainless steel kitchen tweezers and spatulas', search: 'kookpincet rvs' }
+    { id: 'mortar', name: 'Mortar and pestle: granite or a Japanese suribachi', price: '€13–40', url: 'https://dutchmuseumgiftshop.nl/product/suri-bowl-japanese-mortar/', icon: 'bowl' },
+    { id: 'board', name: 'End-grain oak cutting board', search: 'end grain eiken snijplank', icon: 'tools-kitchen-2' },
+    { id: 'zester', name: 'Microplane Premium Classic zester', price: '€21–24', url: 'https://www.bol.com/nl/nl/b/microplane/7400688/', icon: 'cheese' },
+    { id: 'spinner', name: 'OXO Good Grips salad spinner, small', price: '€36.95', url: 'https://cookinglife.eu/products/oxo-slacentrifuge-mini', img: 'https://www.cookinglife.eu/cdn/shop/files/719812035161_oxo_slacentrifuge_mini_1.jpg?v=1726924859&width=600' },
+    { id: 'jars', name: 'Set of matching glass spice jars', search: 'glazen kruidenpotjes set', icon: 'bottle' },
+    { id: 'oil-bottle', name: 'Ceramic olive oil bottle', search: 'keramische olijfoliefles', icon: 'bottle' },
+    { id: 'pan', name: 'Demeyere stainless steel frying pan', price: 'from €59', url: 'https://www.coolblue.nl/pannen/koekenpannen/demeyere', icon: 'tools-kitchen-2' },
+    { id: 'rosti', name: 'Rosti Margrethe mixing bowls with lids', price: '€38–74 per set', url: 'https://www.connox.nl/categorieen/keukengerei/kommen-en-maatbekers/rosti-margrethe-mengkom-set.html', img: 'https://www.connox.nl/cdn/shop/files/786171.jpg?v=1782482121', icon: 'bowl' },
+    { id: 'whetstone', name: 'Shapton whetstone', url: 'https://www.knivesandtools.com/ct/shapton-sharpening-stones.htm', img: 'https://assets.katogroup.eu/s/katogroup/SJK0702_SET/1?%24product-image%24=&fmt=auto&h=180&w=180', icon: 'tools-kitchen-2' },
+    { id: 'tweezers', name: 'Stainless steel kitchen tweezers and spatulas', search: 'kookpincet rvs', icon: 'tools-kitchen-2' },
+    { id: 'herb-plant', name: 'Small herb plant in a nice pot: rosemary, thyme or basil', search: 'kruidenplant in pot', icon: 'plant-2' }
   ]},
   { title: 'Coffee', items: [
-    { id: 'scale', name: 'Timemore Black Mirror coffee scale', price: '~€44', url: 'https://www.galaxus.nl/en/s2/product/timemore-black-mirror-basic-2-black-skala-kitchen-scales-41396988' },
+    { id: 'scale', name: 'Timemore Black Mirror coffee scale', price: '~€44', url: 'https://www.galaxus.nl/en/s2/product/timemore-black-mirror-basic-2-black-skala-kitchen-scales-41396988', img: 'https://static01.galaxus.com/productimages/6/4/5/6/7/1/7/9/3/3/3/7/3/5/4/3/1/1/1/01a1fcc7-1017-7b06-a46e-6dc5c65f804f_sea.jpeg', icon: 'coffee' },
     { group: 'grinder', label: 'Hand coffee grinder: any one of these', items: [
-      { id: 'grinder/timemore-c3', name: 'Timemore Chestnut C3', price: '~€66–69', url: 'https://www.happycoffee.org/de-de/e/timemore-chestnut-c3?variante=c3s-pro' },
-      { id: 'grinder/kingrinder', name: 'Kingrinder K6', price: '~€84–99 on Amazon.de', url: 'https://www.amazon.de/s?k=kingrinder+k6' },
-      { id: 'grinder/phantox', name: 'MAVO Phantox Pro', price: '$116.99, ships from the US', url: 'https://mavocoffee.com/products/phantox-pro-coffee-grinder' }
+      { id: 'grinder/timemore-c3', name: 'Timemore Chestnut C3', price: '~€66–69', url: 'https://www.happycoffee.org/de-de/e/timemore-chestnut-c3?variante=c3s-pro', icon: 'coffee' },
+      { id: 'grinder/kingrinder', name: 'Kingrinder K6', price: '~€84–99 on Amazon.de', url: 'https://www.amazon.de/s?k=kingrinder+k6', icon: 'coffee' },
+      { id: 'grinder/phantox', name: 'MAVO Phantox Pro', price: '$116.99, ships from the US', url: 'https://mavocoffee.com/products/phantox-pro-coffee-grinder', img: 'https://mavocoffee.com/cdn/shop/files/pro_1_708173bb-ceb5-46dc-9ab1-58cff6aee0a0.jpg?v=1756886790&width=600', icon: 'coffee' }
     ]},
-    { id: 'atmos', name: 'Fellow Atmos vacuum canister, 1.2 L', price: '€39.95', url: 'https://www.nordicnest.nl/merken/fellow_919285/atmos-vacuumcontainer-12-l' },
-    { id: 'kruve', name: 'Kruve EQ coffee glasses, set of 2', price: '€57.90', url: 'https://www.coffeedesk.com/product/16676/Kruve-Eq-Glass-Set-Of-Two-Glasses-Inspire' }
+    { id: 'atmos', name: 'Fellow Atmos vacuum canister, 1.2 L', price: '€39.95', url: 'https://www.nordicnest.nl/merken/fellow_919285/atmos-vacuumcontainer-12-l', img: 'https://prod.kitchentime.dev/assets/blobs/fellow-atmos-vacuumcontainer-12-l-clear-glass/629550-01_1_ProductImageMain-6ee763999e.png', icon: 'coffee' },
+    { id: 'kruve', name: 'Kruve EQ coffee glasses, set of 2', price: '€57.90', url: 'https://www.coffeedesk.com/product/16676/Kruve-Eq-Glass-Set-Of-Two-Glasses-Inspire', icon: 'glass-full' }
   ]},
   { title: 'Table', items: [
-    { id: 'wine-glasses', name: 'Wine glasses: Schott Zwiesel, Gabriel-Glas, Nude or Riedel', url: 'https://www.bol.com/nl/nl/p/schott-zwiesel-diva-flute-met-poot-6-stuks/9200000002832476/' },
-    { id: 'bowls', name: 'Kinto or Hasami Porcelain bowls', price: '€29 per bowl (Hasami)', url: 'https://entertheloft.com/nl/products/bowl-_255x55' }
+    { id: 'wine-glasses', name: 'Wine glasses: Schott Zwiesel, Gabriel-Glas, Nude or Riedel', search: 'Schott Zwiesel wijnglazen', icon: 'glass-full' },
+    { id: 'bowls', name: 'Kinto or Hasami Porcelain bowls', price: '€29 per bowl (Hasami)', url: 'https://entertheloft.com/nl/products/bowl-_255x55', img: 'https://entertheloft.com/cdn/shop/products/29May-ETL40695_2.jpg?v=1629015456', icon: 'bowl' }
   ]},
   { title: 'Home', items: [
-    { id: 'klippan', name: 'Klippan wool throw', price: '€85–90', url: 'https://www.texelana.nl/en/products/klippan-point-plaid-van-lamswol' },
-    { id: 'pc-lamp', name: 'HAY PC Portable lamp (cordless)', price: '€96–109', url: 'https://www.nordicnest.nl/merken/hay/pc-portable-no-2-tafellamp' },
-    { id: 'arcs', name: 'HAY Arcs vase, small', price: '€96–119', url: 'https://finnishdesignshop.com/en-ax/product/arcs-vase-small-green' },
-    { id: 'flare', name: 'HAY Flare candleholder', url: 'https://www.hay.com/hay/accessories/indoor-living/candles--candleholders/flare-candleholder' },
-    { id: 'apex', name: 'HAY Apex clip lamp, emerald green', price: '€60–99', url: 'https://www.hay.com/hay/lighting/table-lamp/apex-clip-lamp' }
+    { id: 'klippan', name: 'Klippan wool throw', price: '€85–90', url: 'https://www.texelana.nl/en/products/klippan-point-plaid-van-lamswol', icon: 'gift' },
+    { id: 'pc-lamp', name: 'HAY PC Portable lamp (cordless)', price: '€96–109', url: 'https://www.nordicnest.nl/merken/hay/pc-portable-no-2-tafellamp', img: 'https://prod.nordicnest.dev/assets/blobs/hay-pc-portable-no-2-tafellamp-azure-blue/638051-01_1_ProductImageMain-9c8459664a.png', icon: 'bulb' },
+    { id: 'arcs', name: 'HAY Arcs vase, small', price: '€86–119', url: 'https://finnishdesignshop.com/en-ax/product/arcs-vase-small-green', icon: 'flower' },
+    { id: 'flare', name: 'HAY Flare candleholder', url: 'https://www.hay.com/hay/accessories/indoor-living/candles--candleholders/flare-candleholder', icon: 'candle' },
+    { id: 'apex', name: 'HAY Apex clip lamp, emerald green', price: '€60–99', url: 'https://www.hay.com/hay/lighting/table-lamp/apex-clip-lamp', img: 'https://www.hay.com/img_20250917112807/globalassets/inriver/integration/service/apex-clip-lamp_910x1100_brandmodel.jpg', icon: 'bulb' },
+    { id: 'incense', name: 'Japanese incense (Shoyeido or Nippon Kodo) and a small holder', price: 'holder €7.95, incense extra', url: 'https://shop.zen.nl/en/products/porcelain-incense-holder-ryobo', img: 'https://shop.zen.nl/cdn/shop/files/zen-prestashop-img-1844.jpg?v=1792755285', icon: 'flame' }
   ]},
   { title: 'Everyday', items: [
-    { id: 'wake-light', name: 'Philips SmartSleep wake-up light', price: '~€132–147', url: 'https://www.mediamarkt.nl/nl/product/_philips-hf3521-01-wake-up-light-smart-sleep-1724688.html' },
-    { id: 'hourglass', name: 'Hourglass, 15 or 30 minutes', search: 'zandloper 30 minuten' },
-    { id: 'slippers', name: 'Glerups wool slippers (ask me for the size)', price: '€80', url: 'https://www.zalando.nl/alle/glerups' },
-    { id: 'leatherman', name: 'Leatherman multitool', price: 'e.g. Wave+ ~€122–159', url: 'https://eu.leatherman.com/en-nl/collections' },
-    { id: 'eneloop', name: 'Eneloop rechargeable batteries with charger', price: 'charger €21.50, batteries extra', url: 'https://www.123accu.nl/Eneloop-Panasonic-Eneloop-BQ-CC55-SmartPlus-oplader-voor-AA-en-AAA-batterijen-i50145.html' },
-    { id: 'bath-mat', name: 'Bath mat', search: 'badmat katoen' }
+    { id: 'wake-light', name: 'Philips SmartSleep wake-up light', price: '~€132–147', url: 'https://www.mediamarkt.nl/nl/product/_philips-hf3521-01-wake-up-light-smart-sleep-1724688.html', img: 'https://media.s-bol.com/qQrDD5V15qXD/550x517.jpg', icon: 'bulb' },
+    { id: 'hourglass', name: 'Hourglass, 15 or 30 minutes', search: 'zandloper 30 minuten', icon: 'hourglass' },
+    { id: 'slippers', name: 'Glerups wool slippers, size EU 42 (42.5 also fine)', price: '€80', url: 'https://www.zalando.nl/alle/glerups', icon: 'shoe' },
+    { id: 'leatherman', name: 'Leatherman multitool', price: 'e.g. Wave+ ~€122–159', url: 'https://eu.leatherman.com/en-nl/collections', icon: 'tool' },
+    { id: 'eneloop', name: 'Eneloop rechargeable batteries with charger', price: 'charger €21.50, batteries extra', url: 'https://www.123accu.nl/Eneloop-Panasonic-Eneloop-BQ-CC55-SmartPlus-oplader-voor-AA-en-AAA-batterijen-i50145.html', img: 'https://www.123accu.nl/image/Eneloop_Panasonic_Eneloop_BQ-CC55_SmartPlus_oplader_voor_AA_en_AAA_batterijen_AEN00043_m1_big.jpg', icon: 'battery-charging' },
+    { id: 'bath-mat', name: 'Cute bath mat', search: 'leuke badmat', icon: 'bath' }
   ]},
-  { title: 'Books', items: [
-    { id: 'record-covers', name: 'Taschen, "1000 Record Covers"', price: '€25–31', url: 'https://byflou.com/nl/1000-record-covers/michael-ochs' },
-    { id: 'magnum', name: '"Magnum Contact Sheets"', price: '€54.95', url: 'https://www.deslegte.com/magnum-contact-sheets-2213110/' },
-    { id: 'eno', name: 'Brian Eno, "A Year with Swollen Appendices"', price: '€26.49', url: 'https://www.deslegte.com/a-year-with-swollen-appendices-3245368/' }
+  { title: 'Books and paper', items: [
+    { group: 'notebook', label: 'Notebook for songwriting: any one of these', items: [
+      { id: 'notebook/moleskine-music', name: 'Moleskine Music Notebook, large (lyrics page + staves)', search: 'Moleskine music notebook large', icon: 'notebook' },
+      { id: 'notebook/leuchtturm', name: 'Leuchtturm1917 A5 notebook, dotted', price: '€19.79', url: 'https://akkermandenhaag.nl/en/products/leuchtturm1917-notebook-medium-a5-dots', icon: 'notebook' }
+    ]},
+    { id: 'record-covers', name: 'Taschen, "1000 Record Covers"', price: '€25–31', url: 'https://byflou.com/nl/1000-record-covers/michael-ochs', icon: 'book' },
+    { id: 'magnum', name: '"Magnum Contact Sheets"', price: '€54.95', url: 'https://www.deslegte.com/magnum-contact-sheets-2213110/', img: 'https://www.deslegte.com/images/cached/resample/webp/data/uploads/1200/1459/cms_visual_2300658.jpg_1711161023000_1200x1459_0.8_p-286612d81f.webp', icon: 'book' },
+    { id: 'eno', name: 'Brian Eno, "A Year with Swollen Appendices"', price: '€26.49', url: 'https://www.deslegte.com/a-year-with-swollen-appendices-3245368/', img: 'https://www.deslegte.com/images/cached/resample/webp/data/uploads/1200/1739/cms_visual_3091716.jpg_1747361963000_1200x1739_0.8_p-dee334892d.webp', icon: 'book' }
   ]}
 ];
 
@@ -196,6 +214,20 @@ function renderItem(item) {
   const el = document.createElement('div');
   el.className = 'item' + (mine ? ' mine' : (taken || coveredBy) ? ' taken' : '');
 
+  const thumb = document.createElement('div');
+  const showIcon = () => {
+    thumb.className = 'thumb icon'; thumb.textContent = '';
+    const i = document.createElement('i'); i.className = 'ti ti-' + (item.icon || 'gift'); i.setAttribute('aria-hidden', 'true');
+    thumb.appendChild(i);
+  };
+  if (item.img) {
+    thumb.className = 'thumb';
+    const img = document.createElement('img');
+    img.src = item.img; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+    img.onerror = showIcon;
+    thumb.appendChild(img);
+  } else showIcon();
+
   const body = document.createElement('div'); body.className = 'body';
   const name = document.createElement('div'); name.className = 'name'; name.textContent = item.name;
   const meta = document.createElement('div'); meta.className = 'meta';
@@ -223,7 +255,7 @@ function renderItem(item) {
     b.onclick = () => confirmThen(item.id, () => act('reserve', item.id));
     side.append(b);
   }
-  el.append(body, side);
+  el.append(thumb, body, side);
   return el;
 }
 

@@ -48,6 +48,11 @@
     border: 1px solid var(--accent); background: var(--accent); color: var(--accent-text); min-width: 96px; }
   button.secondary { background: transparent; color: var(--accent); }
   button:disabled { cursor: default; opacity: 0.6; }
+  button.placeholder { background: transparent; color: var(--muted); border-color: var(--line); opacity: 1; }
+  .spinner { display: inline-block; width: 12px; height: 12px; margin-right: 7px; vertical-align: -1px;
+    border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
   .tag { font-size: 13px; color: var(--muted); text-align: right; }
   .mine .tag { color: var(--mine-text); font-weight: 600; }
   @media (max-width: 480px) {
@@ -66,7 +71,7 @@
 <main>
   <h1>Housewarming wishlist</h1>
   <p class="intro">Tap <strong>Reserve</strong> on what you'd like to bring. It's anonymous: others only see that the item is taken. Changed your mind? You can cancel from the same phone or browser.</p>
-  <p class="status" id="status">Loading…</p>
+  <p class="status" id="status"><span class="spinner" aria-hidden="true"></span>Checking what's already reserved…</p>
   <div id="banner"></div>
   <div id="list"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -141,7 +146,10 @@ const SECTIONS = [
 const TOKENS_KEY = 'hw-wishlist-tokens';
 const DEMO_KEY = 'hw-wishlist-demo';
 const DEMO = !API_URL;
+const CACHE_KEY = 'hw-wishlist-cache'; // last known reservations, shown greyed out while the fresh list loads
 let reserved = new Set();
+let loaded = false;      // true once the current reservations have arrived; until then nothing can be reserved
+let loadFailed = false;
 let pending = null; // id awaiting a second tap to confirm
 let pendingTimer = null;
 
@@ -255,6 +263,10 @@ function renderItem(item) {
   } else if (coveredBy) {
     tag.textContent = 'Covered by another option';
     side.append(tag);
+  } else if (!loaded) {
+    const b = document.createElement('button'); b.className = 'placeholder'; b.disabled = true;
+    b.textContent = 'Checking…';
+    side.append(b);
   } else {
     const b = document.createElement('button');
     b.textContent = pending === item.id ? 'Tap to confirm' : 'Reserve';
@@ -287,8 +299,16 @@ function render() {
     const free = !reserved.has(i.id) && !groupTakenBy(i.id);
     units.set(key, (units.get(key) ?? true) && free);
   });
+  const status = document.getElementById('status');
+  if (!loaded) {
+    list.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    status.textContent = '';
+    const sp = document.createElement('span'); sp.className = 'spinner'; sp.setAttribute('aria-hidden', 'true');
+    status.append(sp, loadFailed ? "Couldn't reach the list yet, trying again…" : "Checking what's already reserved…");
+    return;
+  }
   const open = [...units.values()].filter(Boolean).length;
-  document.getElementById('status').textContent = open + ' of ' + units.size + ' gifts still available';
+  status.textContent = open + ' of ' + units.size + ' gifts still available';
 }
 
 function confirmThen(id, fn) {
@@ -304,7 +324,7 @@ async function act(action, id) {
   document.querySelectorAll('button').forEach(b => { b.disabled = true; });
   try {
     const res = await api('POST', { action, id, token: myTokens()[id] });
-    if (res.reserved) reserved = new Set(res.reserved);
+    if (res.reserved) { reserved = new Set(res.reserved); store(CACHE_KEY, res.reserved); }
     if (res.ok && action === 'reserve') { setMyToken(id, res.token); toast('Reserved. Thank you!'); }
     else if (res.ok && action === 'cancel') { setMyToken(id, null); toast('Reservation cancelled'); }
     else if (res.error === 'taken') toast('Someone just reserved this. The list is updated.');
@@ -317,13 +337,21 @@ async function act(action, id) {
   }
 }
 
+let retryTimer = null;
 async function refresh() {
   try {
     const res = await api('GET');
-    if (res && res.reserved) reserved = new Set(res.reserved);
+    if (!res || !Array.isArray(res.reserved)) throw new Error('Unexpected response');
+    reserved = new Set(res.reserved);
+    store(CACHE_KEY, res.reserved);
+    loaded = true; loadFailed = false;
     render();
   } catch (e) {
-    document.getElementById('status').textContent = 'Could not load reservations. Try reloading the page.';
+    // Before the first successful load, keep reserving blocked and retry. After that, keep the last known list.
+    if (!loaded) {
+      loadFailed = true; render();
+      clearTimeout(retryTimer); retryTimer = setTimeout(refresh, 4000);
+    }
   }
 }
 
@@ -332,6 +360,8 @@ if (DEMO) {
   b.textContent = 'Demo mode: reservations are only saved in this browser. Paste your Apps Script URL into API_URL to make them shared.';
   document.getElementById('banner').appendChild(b);
 }
+const cached = store(CACHE_KEY);
+if (Array.isArray(cached)) reserved = new Set(cached);
 render();
 refresh();
 setInterval(() => { if (!document.hidden && !busy && !pending) refresh(); }, 30000);
